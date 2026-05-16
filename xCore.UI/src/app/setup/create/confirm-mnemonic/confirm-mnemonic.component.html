@@ -1,5 +1,5 @@
 <div class="d-flex align-content-center flex-wrap">
-	<form class="mx-auto d-flex align-content-center flex-wrap" [formGroup]="mnemonicForm">
+	<form class="mx-auto d-flex align-content-center flex-wrap" [formGroup]="mnemonicForm" (ngSubmit)="onConfirmClicked()">
 		<div class="form-group col-12">
 			<label for="word1">{{secretWordIndexGenerator.text1}}</label>
 			<input type="text" class="form-control" formControlName="word1" id="word1" #words appFocusable (keydown.tab)="focusNext($event)" [class.is-invalid]="formErrors.word1" [class.is-valid]="!formErrors.word1 && mnemonicForm.get('word1').valid" pInputText>
@@ -20,7 +20,7 @@
 		<!-- /form-group -->
 		<div *ngIf="matchError" class="text-danger">{{ matchError }}</div>
 		<div class="modal-footer col-12">
-			<button *ngIf="!isCreating" type="button" pButton [disabled]="!mnemonicForm.valid || isCreating" (click)="onConfirmClicked()" label="Confirm" class="btn-block"></button>
+			<button *ngIf="!isCreating" type="submit" pButton [disabled]="!mnemonicForm.valid || isCreating" label="Confirm" class="btn-block"></button>
 			<!-- SVG -->
 			<div *ngIf="isCreating" [className]="isDarkTheme ? 'LoadingWhite' : 'Loading'" class="col-2 mx-auto unset-left" style="padding: 30px;">
 				<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="30px" height="30px" viewBox="0 0 300 300" enable-background="new 0 0 300 300" xml:space="preserve">

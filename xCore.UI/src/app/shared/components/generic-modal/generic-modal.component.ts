@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, ElementRef, ViewChild } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ElementRef, ViewChild, HostListener } from '@angular/core';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
 
 @Component({
@@ -25,5 +25,11 @@ export class GenericModalComponent implements OnInit, AfterViewInit {
     setTimeout(() => {
       this.focusElement.nativeElement.focus();
     }, 0);
+  }
+
+  @HostListener('document:keydown.enter', ['$event'])
+  public onEnterPressed(event: KeyboardEvent) {
+    event.preventDefault();
+    this.ref.close('Close click');
   }
 }

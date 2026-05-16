@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../shared/services/api.service';
@@ -120,8 +120,19 @@ export class CreateComponent implements OnInit {
     this.ref.close();
   }
 
+  @HostListener('document:keydown.enter', ['$event'])
+  public onEnterPressed(event: KeyboardEvent) {
+    if (this.displayMnemonic) {
+      event.preventDefault();
+      this.continueMnemonic();
+    } else if (this.walletCreated) {
+      event.preventDefault();
+      this.onClose();
+    }
+  }
+
   public onContinueClicked() {
-    if (this.mnemonic) {
+    if (this.mnemonic && this.createWalletForm.valid) {
       this.newWallet = new WalletCreation(
         this.createWalletForm.get('walletName').value,
         this.mnemonic,
