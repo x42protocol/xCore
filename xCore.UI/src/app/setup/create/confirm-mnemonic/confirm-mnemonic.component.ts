@@ -132,7 +132,10 @@ export class ConfirmMnemonicComponent implements OnInit {
   }
 
   public onConfirmClicked() {
-    this.checkMnemonic();
+    if (this.mnemonicForm.invalid || this.isCreating) {
+      return;
+    }
+
     if (this.checkMnemonic()) {
       this.isCreating = true;
       this.createWallet(this.newWallet);

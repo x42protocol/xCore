@@ -3,7 +3,7 @@
 </div>
 
 <div class="formrow">
-  <form class="mx-auto d-flex align-content-center flex-wrap" [formGroup]="createWalletForm" *ngIf="!walletCreated">
+  <form class="mx-auto d-flex align-content-center flex-wrap" [formGroup]="createWalletForm" (ngSubmit)="onContinueClicked()" *ngIf="!walletCreated">
     <div class="form-group col-12">
       <label for="walletName">Name</label>
       <input type="text" class="form-control" [class.is-invalid]="formErrors.walletName" [class.is-valid]="!formErrors.walletName && createWalletForm.get('walletName').valid" formControlName="walletName" id="walletName" placeholder="Enter a wallet name." pInputText>
@@ -40,7 +40,7 @@
       </div>
     </div>
     <div class="modal-footer col-12">
-      <button pButton type="button" class="btn-block" label="Create {{createWalletForm.get('walletName').value}} wallet" [disabled]="!createWalletForm.valid" (click)="onContinueClicked()"></button>
+      <button pButton type="submit" class="btn-block" label="Create {{createWalletForm.get('walletName').value}} wallet" [disabled]="!createWalletForm.valid"></button>
     </div>
   </form>
   <div class="modal-footer col-12">
