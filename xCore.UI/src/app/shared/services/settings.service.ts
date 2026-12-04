@@ -1,3 +1,4 @@
+import { BehaviorSubject } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { ElectronService } from 'ngx-electron';
 import { StorageService } from './storage.service';
@@ -6,9 +7,22 @@ import { StorageService } from './storage.service';
     providedIn: 'root'
 })
 export class SettingsService {
+    private stakeNotificationChanges = new BehaviorSubject<boolean>(false);
+    readonly stakeNotifications$ = this.stakeNotificationChanges.asObservable();
+
+    get stakeNotifications(): boolean {
+        return this.stakeNotificationChanges.value;
+    }
+
+    set stakeNotifications(enabled: boolean) {
+        this.storage.setValue('Settings:StakeNotifications', String(enabled));
+        this.stakeNotificationChanges.next(enabled);
+    }
+
     constructor(
         private electron: ElectronService,
         private storage: StorageService) {
+        this.stakeNotificationChanges.next(this.storage.getValue('Settings:StakeNotifications') === 'true');
 
     }
 

@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { ElectronService } from 'ngx-electron';
+import { SettingsService } from '../../../../shared/services/settings.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
 import { ApiService } from '../../../../shared/services/api.service';
 import { GlobalService } from '../../../../shared/services/global.service';
@@ -20,6 +21,7 @@ export class SettingsComponent implements OnInit {
     private themeService: ThemeService,
     private electronService: ElectronService,
     private addressType: AddressType,
+    public settings: SettingsService,
     public appState: ApplicationStateService,
   ) { }
 

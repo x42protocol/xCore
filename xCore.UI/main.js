@@ -522,7 +522,23 @@ function createTray() {
             }
         }
     ]);
-    systemTray.setToolTip(coin.tooltip);
+    var clearStakeTooltip = function () { return systemTray.setToolTip(coin.tooltip); };
+    var updateStakeTooltip = function (event, hasReward) {
+        if (!mainWindow || event.sender !== mainWindow.webContents) {
+            return;
+        }
+        if (hasReward === true && (!mainWindow.isVisible() || mainWindow.isMinimized())) {
+            systemTray.setToolTip(coin.tooltip + ' – New staking reward received');
+        }
+        else {
+            clearStakeTooltip();
+        }
+    };
+    electron_1.ipcMain.on('stake-tray-tooltip', updateStakeTooltip);
+    mainWindow.on('show', clearStakeTooltip);
+    mainWindow.on('restore', clearStakeTooltip);
+    mainWindow.once('closed', function () { return electron_1.ipcMain.removeListener('stake-tray-tooltip', updateStakeTooltip); });
+    clearStakeTooltip();
     systemTray.setContextMenu(contextMenu);
     systemTray.on('click', function () {
         if (!mainWindow.isVisible()) {
