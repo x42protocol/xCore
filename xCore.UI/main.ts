@@ -645,7 +645,20 @@ function createTray() {
     }
   ]);
 
-  systemTray.setToolTip(coin.tooltip);
+  const clearStakeTooltip = () => systemTray.setToolTip(coin.tooltip);
+  const updateStakeTooltip = (event, hasReward: boolean) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) { return; }
+    if (hasReward === true && (!mainWindow.isVisible() || mainWindow.isMinimized())) {
+      systemTray.setToolTip(coin.tooltip + ' – New staking reward received');
+    } else {
+      clearStakeTooltip();
+    }
+  };
+  ipcMain.on('stake-tray-tooltip', updateStakeTooltip);
+  mainWindow.on('show', clearStakeTooltip);
+  mainWindow.on('restore', clearStakeTooltip);
+  mainWindow.once('closed', () => ipcMain.removeListener('stake-tray-tooltip', updateStakeTooltip));
+  clearStakeTooltip();
   systemTray.setContextMenu(contextMenu);
 
   systemTray.on('click', () => {

@@ -219,7 +219,9 @@ export class ApiEvents {
         }))
         .subscribe(
           response => {
-            this.x42StakingHistorySubject.next(response);
+            if (walletInfo.walletName === this.globalService.getWalletName()) {
+              this.x42StakingHistorySubject.next(response);
+            }
           }
         );
     }
