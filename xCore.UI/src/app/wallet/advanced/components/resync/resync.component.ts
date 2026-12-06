@@ -6,6 +6,8 @@ import { GlobalService } from '../../../../shared/services/global.service';
 import { ModalService } from '../../../../shared/services/modal.service';
 import { WorkerType } from '../../../../shared/models/worker';
 import { WalletRescan } from '../../../../shared/models/wallet-rescan';
+import { ElectronService } from 'ngx-electron';
+import { ApplicationStateService } from '../../../../shared/services/application-state.service';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -18,9 +20,27 @@ export class ResyncComponent implements OnInit, OnDestroy {
     private globalService: GlobalService,
     private apiService: ApiService,
     private genericModalService: ModalService,
+    public appState: ApplicationStateService,
+    private electron: ElectronService,
     private fb: FormBuilder,
     private apiEvents: ApiEvents,
   ) { }
+
+  maintaining = false;
+  maintenanceError = '';
+
+  async maintainNode(task: 'clear-peers' | 'redownload') {
+    if (this.maintaining) { return; }
+    this.maintaining = true;
+    this.maintenanceError = '';
+    try {
+      await this.electron.ipcRenderer.invoke('local-node-maintenance', task);
+    } catch (error) {
+      this.maintenanceError = 'Maintenance could not finish. Check that the local node is running and the data directory is writable.';
+    } finally {
+      this.maintaining = false;
+    }
+  }
 
   private walletName: string;
   private lastBlockSyncedHeight: number;

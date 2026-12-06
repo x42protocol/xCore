@@ -7,6 +7,7 @@ var pjson = require('./package.json');
 const log = require('electron-log');
 const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
+const maintenance = require('./node-maintenance');
 const readChunk = require('read-chunk');
 
 // Set the log level to info. This is only for logging in this Electron main process.
@@ -86,6 +87,8 @@ let contents = null;
 let currentNetwork: Chain;
 let settings: Settings;
 let hasDaemon = false;
+let managedNode;
+let maintenancePending = false;
 
 const args = process.argv.slice(1);
 const serve = args.some(val => val === '--serve');
@@ -168,6 +171,42 @@ ipcMain.on('daemon-started', (event, arg: Chain) => {
 
 ipcMain.on('daemon-change', (event, arg: any) => {
   daemonState = DaemonState.Changing;
+});
+
+ipcMain.handle('local-node-maintenance', async (event, task: string) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      (task !== 'clear-peers' && task !== 'redownload') || maintenancePending) { return; }
+  const child = managedNode;
+  if (!child || daemonState !== DaemonState.Started) { throw new Error('Start the managed local node first.'); }
+  const port = currentNetwork.apiPort;
+  const peers = task === 'clear-peers';
+  maintenancePending = true;
+  try {
+    const directory = await maintenance.nodeDirectory(port, child);
+    const selection = await dialog.showMessageBox(mainWindow, {
+      type: 'warning', buttons: ['Cancel', peers ? 'Clear peers and restart' : 'Download again and restart'],
+      cancelId: 0, defaultId: 0, message: peers ? 'Clear saved peers?' : 'Download the blockchain from the beginning?',
+      detail: peers ? 'xCore will stop the local node, clear peers.json and restart.' :
+        'xCore will stop the node and move the existing chain data to a before-redownload folder in ' +
+        directory + '. Your wallet files stay in place. Downloading another copy takes time, disk space and network data.'
+    });
+    if (selection.response !== 1) { return; }
+    if (child !== managedNode || daemonState !== DaemonState.Started) { throw new Error('Local node changed.'); }
+    await maintenance.stopNode(port, child);
+    if (peers) { await maintenance.clearPeers(directory); }
+    else { await maintenance.moveChainData(directory); }
+    app.relaunch();
+    maintenancePending = false;
+    app.quit();
+  } catch (error) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      await dialog.showMessageBox(mainWindow, {type: 'error', message: 'The node is stopped.',
+        detail: 'Maintenance could not finish. Check the data directory before restarting xCore. ' + error.message});
+    }
+    throw error;
+  } finally {
+    maintenancePending = false;
+  }
 });
 
 // Called when the app needs to reset the blockchain database. It will delete the "blocks", "chain" and "coinview", etc folders.
@@ -328,6 +367,7 @@ function createWindow() {
 
   // Emitted when the window is going to close.
   mainWindow.on('close', (event) => {
+    if (maintenancePending) { event.preventDefault(); return; }
     writeLog(`close event on mainWindow was triggered. Calling shutdown method. Daemon state is: ${daemonState}.`);
 
     // If daemon stopping has not been triggered, it means it likely never started and user clicked Exit on the error dialog. Exit immediately.
@@ -533,12 +573,17 @@ function launchDaemon(apiPath: string, chain: Chain) {
     });
   }
 
+  managedNode = daemonProcess;
   daemonProcess.stdout.on('data', (data) => {
     writeDebug(`x42: ${data}`);
   });
 
   /** Exit is triggered when the process exits. */
   daemonProcess.on('exit', function (code, signal) {
+    if (managedNode === daemonProcess) {
+      managedNode = undefined;
+      if (maintenancePending) { daemonState = DaemonState.Stopped; return; }
+    }
     writeLog(`x42 Node process exited with code ${code} and signal ${signal} when the state was ${daemonState}.`);
 
     // There are many reasons why the daemon process can exit, we'll show details
