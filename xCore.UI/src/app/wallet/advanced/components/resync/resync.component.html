@@ -17,4 +17,9 @@
       </div>
     </div>
   </p-panel>
+  <p-panel header="Local node maintenance" *ngIf="appState.isElectron && appState.daemon.mode !== 'manual'">
+    <button pButton type="button" label="Clear peers…" (click)="maintainNode('clear-peers')" [disabled]="maintaining"></button>
+    <button pButton type="button" label="Download blockchain again…" (click)="maintainNode('redownload')" [disabled]="maintaining"></button>
+    <p *ngIf="maintenanceError" role="alert">{{ maintenanceError }}</p>
+  </p-panel>
 </div>

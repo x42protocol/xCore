@@ -1,4 +1,40 @@
 "use strict";
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+var __generator = (this && this.__generator) || function (thisArg, body) {
+    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g;
+    return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
+    function verb(n) { return function (v) { return step([n, v]); }; }
+    function step(op) {
+        if (f) throw new TypeError("Generator is already executing.");
+        while (_) try {
+            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
+            if (y = 0, t) op = [op[0] & 2, t.value];
+            switch (op[0]) {
+                case 0: case 1: t = op; break;
+                case 4: _.label++; return { value: op[1], done: false };
+                case 5: _.label++; y = op[1]; op = [0]; continue;
+                case 7: op = _.ops.pop(); _.trys.pop(); continue;
+                default:
+                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
+                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
+                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
+                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
+                    if (t[2]) _.ops.pop();
+                    _.trys.pop(); continue;
+            }
+            op = body.call(thisArg, _);
+        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
+        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
+    }
+};
 exports.__esModule = true;
 var electron_1 = require("electron");
 var path = require("path");
@@ -8,6 +44,7 @@ var pjson = require('./package.json');
 var log = require('electron-log');
 var autoUpdater = require('electron-updater').autoUpdater;
 var fs = require('fs');
+var maintenance = require('./node-maintenance');
 var readChunk = require('read-chunk');
 // Set the log level to info. This is only for logging in this Electron main process.
 log.transports.file.level = 'info';
@@ -58,6 +95,8 @@ var contents = null;
 var currentNetwork;
 var settings;
 var hasDaemon = false;
+var managedNode;
+var maintenancePending = false;
 var args = process.argv.slice(1);
 var serve = args.some(function (val) { return val === '--serve'; });
 var coin = { identity: 'x42', tooltip: 'xCore' };
@@ -123,6 +162,76 @@ electron_1.ipcMain.on('daemon-started', function (event, arg) {
 electron_1.ipcMain.on('daemon-change', function (event, arg) {
     daemonState = DaemonState.Changing;
 });
+electron_1.ipcMain.handle('local-node-maintenance', function (event, task) { return __awaiter(void 0, void 0, void 0, function () {
+    var child, port, peers, directory, selection, error_1;
+    return __generator(this, function (_a) {
+        switch (_a.label) {
+            case 0:
+                if (!mainWindow || event.sender !== mainWindow.webContents ||
+                    (task !== 'clear-peers' && task !== 'redownload') || maintenancePending) {
+                    return [2 /*return*/];
+                }
+                child = managedNode;
+                if (!child || daemonState !== DaemonState.Started) {
+                    throw new Error('Start the managed local node first.');
+                }
+                port = currentNetwork.apiPort;
+                peers = task === 'clear-peers';
+                maintenancePending = true;
+                _a.label = 1;
+            case 1:
+                _a.trys.push([1, 9, 12, 13]);
+                return [4 /*yield*/, maintenance.nodeDirectory(port, child)];
+            case 2:
+                directory = _a.sent();
+                return [4 /*yield*/, electron_1.dialog.showMessageBox(mainWindow, {
+                        type: 'warning', buttons: ['Cancel', peers ? 'Clear peers and restart' : 'Download again and restart'],
+                        cancelId: 0, defaultId: 0, message: peers ? 'Clear saved peers?' : 'Download the blockchain from the beginning?',
+                        detail: peers ? 'xCore will stop the local node, clear peers.json and restart.' :
+                            'xCore will stop the node and move the existing chain data to a before-redownload folder in ' +
+                                directory + '. Your wallet files stay in place. Downloading another copy takes time, disk space and network data.'
+                    })];
+            case 3:
+                selection = _a.sent();
+                if (selection.response !== 1) {
+                    return [2 /*return*/];
+                }
+                if (child !== managedNode || daemonState !== DaemonState.Started) {
+                    throw new Error('Local node changed.');
+                }
+                return [4 /*yield*/, maintenance.stopNode(port, child)];
+            case 4:
+                _a.sent();
+                if (!peers) return [3 /*break*/, 6];
+                return [4 /*yield*/, maintenance.clearPeers(directory)];
+            case 5:
+                _a.sent();
+                return [3 /*break*/, 8];
+            case 6: return [4 /*yield*/, maintenance.moveChainData(directory)];
+            case 7:
+                _a.sent();
+                _a.label = 8;
+            case 8:
+                electron_1.app.relaunch();
+                maintenancePending = false;
+                electron_1.app.quit();
+                return [3 /*break*/, 13];
+            case 9:
+                error_1 = _a.sent();
+                if (!(child.exitCode !== null || child.signalCode !== null)) return [3 /*break*/, 11];
+                return [4 /*yield*/, electron_1.dialog.showMessageBox(mainWindow, { type: 'error', message: 'The node is stopped.',
+                        detail: 'Maintenance could not finish. Check the data directory before restarting xCore. ' + error_1.message })];
+            case 10:
+                _a.sent();
+                _a.label = 11;
+            case 11: throw error_1;
+            case 12:
+                maintenancePending = false;
+                return [7 /*endfinally*/];
+            case 13: return [2 /*return*/];
+        }
+    });
+}); });
 // Called when the app needs to reset the blockchain database. It will delete the "blocks", "chain" and "coinview", etc folders.
 electron_1.ipcMain.on('reset-database', function (event, arg) {
     writeLog('reset-database: User wants to reset database, first attempting to shutdown the node.');
@@ -253,6 +362,10 @@ function createWindow() {
     }
     // Emitted when the window is going to close.
     mainWindow.on('close', function (event) {
+        if (maintenancePending) {
+            event.preventDefault();
+            return;
+        }
         writeLog("close event on mainWindow was triggered. Calling shutdown method. Daemon state is: " + daemonState + ".");
         // If daemon stopping has not been triggered, it means it likely never started and user clicked Exit on the error dialog. Exit immediately.
         // Additionally if it was never started, it is already stopped.
@@ -423,11 +536,19 @@ function launchDaemon(apiPath, chain) {
             detached: true
         });
     }
+    managedNode = daemonProcess;
     daemonProcess.stdout.on('data', function (data) {
         writeDebug("x42: " + data);
     });
     /** Exit is triggered when the process exits. */
     daemonProcess.on('exit', function (code, signal) {
+        if (managedNode === daemonProcess) {
+            managedNode = undefined;
+            if (maintenancePending) {
+                daemonState = DaemonState.Stopped;
+                return;
+            }
+        }
         writeLog("x42 Node process exited with code " + code + " and signal " + signal + " when the state was " + daemonState + ".");
         // There are many reasons why the daemon process can exit, we'll show details
         // in those cases we get an unexpected shutdown code and signal.
