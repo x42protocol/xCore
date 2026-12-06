@@ -211,6 +211,48 @@ ipcMain.on('open-data-folder', (event, arg: string) => {
   event.returnValue = 'OK';
 });
 
+ipcMain.handle('save-wallet-as', async (event, folder: string, name: string) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents || !name ||
+      path.basename(name) !== name || !path.isAbsolute(folder)) { return false; }
+
+  const filename = name + '.wallet.json';
+  // The native picker authorizes the source on the user's machine, including network mounts.
+  const source = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select the wallet to back up', defaultPath: path.join(folder, filename),
+    properties: ['openFile'], filters: [{ name: 'Wallet file', extensions: ['json'] }]
+  });
+  if (source.canceled || !source.filePaths.length) { return false; }
+  const original = source.filePaths[0];
+  if (path.basename(original) !== filename || !(await fs.promises.lstat(original)).isFile()) {
+    throw new Error('Select the current wallet file.');
+  }
+
+  const target = await dialog.showSaveDialog(mainWindow, {
+    title: 'Save wallet backup as', defaultPath: path.join(app.getPath('documents'), filename)
+  });
+  if (target.canceled || !target.filePath) { return false; }
+
+  const destination = target.filePath;
+  // Protect existing wallets while allowing a new backup alongside the source.
+  if (await fs.promises.realpath(path.dirname(original)) === await fs.promises.realpath(path.dirname(destination))) {
+    try {
+      await fs.promises.lstat(destination);
+      throw new Error('Choose a new backup filename in the wallet directory.');
+    } catch (error) { if (error.code !== 'ENOENT') { throw error; } }
+  }
+  const temporary = await fs.promises.mkdtemp(path.join(path.dirname(destination), '.xcore-backup-'));
+  const staged = path.join(temporary, 'wallet');
+  try {
+    await fs.promises.copyFile(original, staged);
+    await fs.promises.chmod(staged, 0o600);
+    await fs.promises.rename(staged, destination);
+    return true;
+  } finally {
+    try { await fs.promises.unlink(staged); } catch (error) { if (error.code !== 'ENOENT') { throw error; } }
+    await fs.promises.rmdir(temporary);
+  }
+});
+
 ipcMain.on('open-dev-tools', (event, arg: string) => {
   mainWindow.webContents.openDevTools();
   event.returnValue = 'OK';
