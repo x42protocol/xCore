@@ -3,6 +3,10 @@
     <div style="min-height:200px;">
       <div>
         <p-fieldset legend="Wallet Settings">
+          <div *ngIf="appState.isElectron" class="form-group">
+            <button type="button" pButton label="Save wallet as…" (click)="saveWalletAs()" [disabled]="savingBackup"></button>
+            <span class="ml-2" role="status">{{ backupStatus }}</span>
+          </div>
           <div class="form-group">
             <h5 style="font-weight:normal">Cold Staking Wallet Type</h5>
             <p-selectButton [options]="coldWalletTypeOptions" [(ngModel)]="isColdHotWallet" (onChange)="onColdWalletTypeChange($event)"></p-selectButton>

@@ -23,6 +23,24 @@ export class SettingsComponent implements OnInit {
     public appState: ApplicationStateService,
   ) { }
 
+  savingBackup = false;
+  backupStatus = '';
+
+  async saveWalletAs() {
+    if (this.savingBackup) { return; }
+    this.backupStatus = '';
+    this.savingBackup = true;
+    try {
+      const saved = await this.electronService.ipcRenderer.invoke('save-wallet-as',
+        this.globalService.getWalletPath(), this.globalService.getWalletName());
+      if (saved) { this.backupStatus = 'Wallet backup saved.'; }
+    } catch (error) {
+      this.backupStatus = 'Could not save the wallet backup. Check the selected file and destination.';
+    } finally {
+      this.savingBackup = false;
+    }
+  }
+
   public groupedThemes: SelectItemGroup[];
   public addressTypeOptions: SelectItem[];
   public coldWalletTypeOptions: SelectItem[];
